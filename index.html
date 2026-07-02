@@ -1,0 +1,100 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Partial Withdrawal Return Calculator</title>
+<style>
+  :root{
+    --bg:#ffffff; --surface-1:#f6f6f4; --surface-2:#ffffff;
+    --text-primary:#1a1a19; --text-secondary:#52514e; --text-muted:#898781;
+    --border:rgba(11,11,11,0.10); --border-strong:rgba(11,11,11,0.18);
+    --text-success:#3b6d11; --text-danger:#a32d2d;
+    --font:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,Helvetica,Arial,sans-serif;
+    --mono:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;
+  }
+  @media (prefers-color-scheme: dark){
+    :root{
+      --bg:#1a1a19; --surface-1:#232322; --surface-2:#2c2c2a;
+      --text-primary:#ffffff; --text-secondary:#c3c2b7; --text-muted:#898781;
+      --border:rgba(255,255,255,0.10); --border-strong:rgba(255,255,255,0.18);
+      --text-success:#97c459; --text-danger:#f09595;
+    }
+  }
+  *{box-sizing:border-box}
+  html,body{max-width:100%;overflow-x:hidden}
+  body{margin:0;background:var(--bg);color:var(--text-primary);font-family:var(--font);font-size:14px;padding:10px 8px}
+  #pwr{max-width:640px}
+  label{font-size:12px;color:var(--text-secondary);display:block;margin-bottom:3px}
+  input,select{width:100%;font-size:13px;height:36px;padding:0 10px;border:0.5px solid var(--border-strong);border-radius:8px;background:var(--surface-2);color:var(--text-primary);font-family:inherit}
+  input:focus,select:focus{outline:none;box-shadow:0 0 0 2px rgba(55,138,221,0.4)}
+  .g2{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+  .fld{margin-bottom:10px}
+  .card{background:var(--surface-1);border-radius:12px;padding:12px 14px;margin-top:8px}
+  .cmt{background:var(--surface-2);border:0.5px solid var(--border);border-radius:8px;padding:8px 10px;font-family:var(--mono);font-size:12px;white-space:pre-wrap;word-break:break-word;margin-top:6px}
+  .cbtn{font-size:11px;padding:4px 12px;margin-top:6px;background:transparent;border:0.5px solid var(--border-strong);border-radius:8px;color:var(--text-primary);cursor:pointer;font-family:inherit}
+  .cbtn:hover{background:var(--surface-1)}
+  h3{font-size:13px;font-weight:500;color:var(--text-secondary);margin:14px 0 6px}
+</style>
+</head>
+<body>
+<div id="pwr">
+  <div style="font-size:12px;color:var(--text-muted);margin-bottom:12px;">Курс из оригинальной транзакции вывода (Payment Transactions): RUB ÷ USD. Возврат считается по тому же курсу.</div>
+
+  <h3>1. Оригинальный вывод (из Payment Transactions)</h3>
+  <div class="g2">
+    <div class="fld"><label>Сумма вывода в USD</label><input id="p-usd" type="number" step="0.01" placeholder="100.00"></div>
+    <div class="fld"><label>Эквивалент в RUB</label><input id="p-rub" type="number" step="0.01" placeholder="10600"></div>
+  </div>
+
+  <h3>2. Что сообщил процессор (в RUB)</h3>
+  <div class="g2">
+    <div class="fld"><label>Тип суммы</label><select id="p-mode"><option value="returned">Вернул на баланс</option><option value="processed">Запроцессил (отправил игроку)</option></select></div>
+    <div class="fld"><label>Сумма в RUB</label><input id="p-val" type="number" step="0.01" placeholder="3000"></div>
+  </div>
+
+  <h3>3. Provider External ID транзакции вывода</h3>
+  <div class="fld"><input id="p-ext" placeholder="напр. 6dcef067-...aa39"></div>
+
+  <div id="pwr-out"></div>
+</div>
+<script>
+const g=id=>document.getElementById(id);
+const n=v=>{const x=parseFloat(v);return isNaN(x)?null:x;};
+function copy(t){navigator.clipboard&&navigator.clipboard.writeText(t);}
+
+function run(){
+  const usd=n(g("p-usd").value), rub=n(g("p-rub").value), val=n(g("p-val").value), mode=g("p-mode").value, ext=g("p-ext").value.trim();
+  const out=g("pwr-out");
+  if(usd===null||rub===null||usd<=0){ out.innerHTML=""; return; }
+  const rate=rub/usd;
+  let h=`<div class="card"><div style="font-size:12px;color:var(--text-secondary);">Курс вывода</div><div style="font-size:15px;font-weight:500;">${rate.toFixed(4)} RUB / USD <span style="color:var(--text-muted);font-size:12px;">(${rub.toFixed(2)} RUB ÷ ${usd.toFixed(2)} USD)</span></div>`;
+  if(val!==null&&val>0){
+    let returnedRub = (mode==="returned") ? val : (rub-val);
+    if(returnedRub<0){
+      h+=`<div style="border-top:0.5px solid var(--border);margin:10px 0;"></div><div style="font-size:12px;color:var(--text-danger);">Запроцессенная сумма больше полного вывода — проверь ввод.</div>`;
+    } else {
+      const back=returnedRub/rate;
+      h+=`<div style="border-top:0.5px solid var(--border);margin:10px 0;"></div>`;
+      if(mode==="processed") h+=`<div style="font-size:12px;color:var(--text-muted);">Вернулось на баланс: ${rub.toFixed(2)} − ${val.toFixed(2)} = ${returnedRub.toFixed(2)} RUB</div>`;
+      h+=`<div style="font-size:12px;color:var(--text-secondary);margin-top:4px;">К зачислению обратно игроку</div>`;
+      h+=`<div style="font-size:22px;font-weight:500;color:var(--text-success);">$${back.toFixed(2)}</div>`;
+      h+=`<div style="font-size:12px;color:var(--text-muted);">${returnedRub.toFixed(2)} RUB ÷ ${rate.toFixed(4)} = ${back.toFixed(2)} USD</div>`;
+      const code=`FRP.Withdrawal.Return [${ext||"Provider External ID"}]`;
+      h+=`<div style="border-top:0.5px solid var(--border);margin:10px 0;"></div>`;
+      h+=`<div style="font-size:12px;color:var(--text-secondary);">System Adjustment — Notes:</div>`;
+      h+=`<div class="cmt">${code}</div><button class="cbtn" id="cp">Копировать код</button>`;
+      h+=`<div style="font-size:11px;color:var(--text-muted);margin-top:8px;">Create transaction → System Adjustment · Money Type: USD · Amount: $${back.toFixed(2)}</div>`;
+    }
+  } else {
+    h+=`<div style="font-size:12px;color:var(--text-muted);margin-top:6px;">Введи сумму от процессора, чтобы посчитать зачисление.</div>`;
+  }
+  h+=`</div>`;
+  out.innerHTML=h;
+  const cp=g("cp"); if(cp) cp.onclick=()=>copy(`FRP.Withdrawal.Return [${ext||"Provider External ID"}]`);
+}
+["p-usd","p-rub","p-val","p-mode","p-ext"].forEach(id=>g(id).addEventListener("input",run));
+g("p-mode").addEventListener("change",run);
+</script>
+</body>
+</html>
